@@ -1,11 +1,17 @@
-version: "3.8"
-
 services:
   kmip-server-dsm:
     build:
       context: .
+    restart: unless-stopped
+    # PyKMIP waits up to 10 seconds for open sessions when it is stopped
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - 5696:5696
+      # The KMIP port is only published on KMIP_BIND_ADDRESS (see .env.example).
+      # It defaults to localhost, so the server is not reachable from the
+      # network until you choose the address your NAS connects to.
+      - "${KMIP_BIND_ADDRESS:-127.0.0.1}:5696:5696"
     volumes:
       - type: bind
         source: ./state

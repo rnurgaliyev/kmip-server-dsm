@@ -34,6 +34,15 @@ $ cd kmip-server-dsm
 $ vim ./config.sh
 ```
 
+3. Choose the address the KMIP port is published on. By default it is only
+reachable from the host itself. Copy `.env.example` to `.env` and set
+`KMIP_BIND_ADDRESS` to the address your NAS connects to, for example the address
+of a LAN or VPN interface. Do not expose the port to the internet.
+```
+$ cp .env.example .env
+$ vim ./.env
+```
+
 ### Building and runnning container manually
 
 1. Build and run the container using docker compose. I don't provide binary
@@ -74,6 +83,39 @@ address of this KMIP server, port is 5696, and select the `ca.crt` file again
 for `Certificate Authority`.
 
 You should now have a fully functional remote Encryption Key Vault.
+
+## Remove keys the server does not need
+The KMIP server only needs `ca.crt`, `server.crt` and `server.key`. Once DSM is
+connected:
+
+* Delete `client.key` from the `certs` directory. Whoever can read this file can
+  impersonate your NAS and fetch its keys.
+* Move `ca.key` to a safe offline location. Whoever can read this file can issue
+  new client certificates. You only need it again to issue a new server or
+  client certificate, in which case you copy it back temporarily.
+
+The container prints a warning on start as long as one of these files is still
+present.
+
+## Security notes
+* The KMIP database in the `state` directory contains your keys **unencrypted**.
+  Anyone who can read this file, or a backup of it, has your volume keys. Keep
+  `state` and `certs` on an encrypted file system and protect backups the same
+  way. The container restricts both directories to their owner.
+* Client certificates cannot be revoked individually. If your NAS is stolen,
+  stop the KMIP server or wipe the `state` directory before the NAS can reach
+  it again.
+* TLS connections use cipher suites with forward secrecy (ECDHE) only.
+* The base image and all Python packages are pinned by digest, version and
+  hash. To update them, change the Alpine tag and digest in `Dockerfile` and
+  regenerate `requirements.txt` from `requirements.in` with
+  `pip-compile --generate-hashes`.
+* Do not set `logging_level` to `DEBUG` in `assets/server.conf` on a server
+  that holds real keys. PyKMIP then logs complete messages including key
+  material.
+* PyKMIP describes its server as intended for testing and demonstration. Always
+  keep the recovery keys of your volumes in a safe place that does not depend
+  on this server.
 
 ## Troubleshooting
 
