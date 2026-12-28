@@ -93,5 +93,12 @@ if [ -f /var/lib/certs/ca.key ]; then
     echo "=== safe offline location, it is only needed to issue certificates."
 fi
 
-# Ensure pykmip-server logs are directed to stdout
-exec pykmip-server -l /dev/stdout
+# PyKMIP writes its log through a rotating file handler, which needs a
+# seekable file. The stdout of a container is a pipe, so log to a file and
+# forward it to stdout for container log processing.
+LOG_FILE=/var/log/pykmip/server.log
+mkdir -p /var/log/pykmip
+: > "$LOG_FILE"
+tail -n +1 -F "$LOG_FILE" 2>/dev/null &
+
+exec pykmip-server -l "$LOG_FILE"

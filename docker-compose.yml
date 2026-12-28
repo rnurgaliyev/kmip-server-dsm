@@ -3,6 +3,8 @@ services:
     build:
       context: .
     restart: unless-stopped
+    # PyKMIP waits up to 10 seconds for open sessions when it is stopped
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     ports:
